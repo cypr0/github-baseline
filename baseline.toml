@@ -1,0 +1,213 @@
+# github-baseline: the security baseline for GitHub repositories, as code.
+#
+# Each control names a check implemented in src/github_baseline/checks.py,
+# the repositories it applies to, and how much a failure matters.
+# `cis` lists CIS Controls v8.1 safeguard IDs as an informative mapping
+# (IDs only; review it before you rely on it).
+#
+# applies_to (all listed conditions must hold):
+#   active            not archived
+#   archived          archived
+#   public            public visibility
+#   not-profile       not the <owner>/<owner> profile repository
+#   has-workflows     has files under .github/workflows
+#   has-dependencies  has workflows or a dependency manifest
+#   codeql-supported  has workflows or a primary language CodeQL analyses
+
+[baseline]
+title = "GitHub repository security baseline"
+version = "0.1.0"
+
+[scope]
+include_archived = true
+exclude = []
+
+# --- Secrets -------------------------------------------------------------
+
+[[controls]]
+id = "gb-01"
+title = "Secret scanning is enabled"
+check = "secret_scanning"
+severity = "high"
+applies_to = ["active"]
+cis = ["16.12"]
+remediation = "Settings → Advanced Security → Secret Protection: enable secret scanning."
+
+[[controls]]
+id = "gb-02"
+title = "Push protection blocks secrets before they land"
+check = "push_protection"
+severity = "high"
+applies_to = ["active"]
+cis = ["16.12"]
+remediation = "Settings → Advanced Security → Secret Protection: enable push protection."
+
+# --- Dependencies and supply chain ---------------------------------------
+
+[[controls]]
+id = "gb-03"
+title = "Dependabot alerts are enabled"
+check = "dependabot_alerts"
+severity = "medium"
+applies_to = ["active", "has-dependencies"]
+cis = ["16.4"]
+remediation = "Settings → Advanced Security → Dependabot alerts: enable."
+
+[[controls]]
+id = "gb-04"
+title = "Dependency updates are automated (Renovate or Dependabot)"
+check = "dependency_updates"
+severity = "medium"
+applies_to = ["active", "has-dependencies"]
+cis = ["7.4", "16.5"]
+remediation = "Add .github/dependabot.yml or a Renovate config, and make sure the Renovate app covers the repository."
+
+[[controls]]
+id = "gb-05"
+title = "Third-party actions are pinned to a full commit SHA"
+check = "actions_pinned"
+severity = "medium"
+applies_to = ["active", "has-workflows"]
+cis = ["16.5"]
+remediation = "Replace tags such as @v4 with the full commit SHA and keep the tag as a comment (# v4.2.2)."
+
+# --- Change control ------------------------------------------------------
+
+[[controls]]
+id = "gb-06"
+title = "Default branch rejects force pushes and deletion"
+check = "default_branch_protected"
+severity = "high"
+applies_to = ["active"]
+cis = ["16.1"]
+remediation = "Add a ruleset for ~DEFAULT_BRANCH with the rules 'Restrict deletions' and 'Block force pushes'."
+[controls.params]
+required_rules = ["non_fast_forward", "deletion"]
+
+[[controls]]
+id = "gb-07"
+title = "GITHUB_TOKEN is read-only by default"
+check = "token_read_only"
+severity = "medium"
+applies_to = ["active"]
+cis = ["3.3"]
+remediation = "Settings → Actions → General → Workflow permissions: 'Read repository contents and packages permissions'."
+
+[[controls]]
+id = "gb-08"
+title = "GitHub Actions cannot approve pull requests"
+check = "actions_cannot_approve"
+severity = "medium"
+applies_to = ["active"]
+cis = ["16.1"]
+remediation = "Settings → Actions → General: clear 'Allow GitHub Actions to create and approve pull requests'."
+
+[[controls]]
+id = "gb-09"
+title = "Workflows are healthy (latest run did not fail)"
+check = "ci_healthy"
+severity = "medium"
+applies_to = ["active", "has-workflows"]
+cis = []
+remediation = "Open the failing workflow run, fix it or disable the workflow if it is no longer needed."
+[controls.params]
+max_age_days = 90
+
+# --- Vulnerability disclosure --------------------------------------------
+
+[[controls]]
+id = "gb-10"
+title = "Private vulnerability reporting is enabled"
+check = "private_vuln_reporting"
+severity = "medium"
+applies_to = ["active", "public"]
+cis = ["16.2"]
+remediation = "Settings → Advanced Security → Private vulnerability reporting: enable."
+
+[[controls]]
+id = "gb-11"
+title = "A security policy (SECURITY.md) is published"
+check = "security_policy"
+severity = "low"
+applies_to = ["active", "public", "not-profile"]
+cis = ["16.2"]
+remediation = "Add SECURITY.md (root, .github/ or docs/) or an account-wide one in the <owner>/.github repository."
+
+# --- Hygiene -------------------------------------------------------------
+
+[[controls]]
+id = "gb-12"
+title = "Head branches are deleted after merge"
+check = "delete_branch_on_merge"
+severity = "low"
+applies_to = ["active"]
+cis = []
+remediation = "Settings → General → Pull Requests: enable 'Automatically delete head branches'."
+
+[[controls]]
+id = "gb-13"
+title = "No stale branches of merged or closed pull requests"
+check = "stale_branches"
+severity = "low"
+applies_to = ["active"]
+cis = []
+remediation = "Delete branches whose pull request is merged or closed."
+[controls.params]
+max_stale = 0
+
+[[controls]]
+id = "gb-14"
+title = "Webhooks deliver, and archived repositories have none active"
+check = "webhooks_healthy"
+severity = "medium"
+applies_to = []
+cis = []
+remediation = "Remove webhooks whose endpoint is gone (4xx/5xx) and all active webhooks on archived repositories."
+
+[[controls]]
+id = "gb-15"
+title = "The wiki is disabled unless it is used"
+check = "wiki_disabled"
+severity = "low"
+applies_to = ["active"]
+cis = ["4.8"]
+remediation = "Settings → General → Features: clear 'Wikis' (or record an exception if the wiki is in use)."
+
+[[controls]]
+id = "gb-16"
+title = "Public repositories carry a licence"
+check = "license_present"
+severity = "low"
+applies_to = ["public"]
+cis = []
+remediation = "Add a LICENSE file that GitHub recognises."
+
+[[controls]]
+id = "gb-17"
+title = "Description and topics are set"
+check = "description_and_topics"
+severity = "low"
+applies_to = ["active"]
+cis = []
+remediation = "Set a description and at least one topic in the repository's About box."
+
+# --- Code scanning -------------------------------------------------------
+
+[[controls]]
+id = "gb-18"
+title = "Code scanning (CodeQL) is configured"
+check = "code_scanning"
+severity = "low"
+applies_to = ["active", "codeql-supported"]
+cis = ["16.12"]
+remediation = "Settings → Advanced Security → Code scanning: set up CodeQL (default setup also covers GitHub Actions workflows)."
+
+# --- Accepted exceptions -------------------------------------------------
+# A failing check with a matching, unexpired exception is reported as an
+# accepted risk instead of a failure. Expired exceptions fail again.
+#
+# [[exceptions]]
+# repo = "owner/name"
+# control = "gb-15"
+# reason = "The wiki holds the user guide."
+# expires = 2027-06-30
